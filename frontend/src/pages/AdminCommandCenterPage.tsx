@@ -31,7 +31,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
-import api from '../services/api';
+import api, { getApiUrl } from '../services/api';
 import toast from 'react-hot-toast';
 
 function MapRecenter({ center }: { center: [number, number] }) {
@@ -85,7 +85,7 @@ export default function AdminCommandCenterPage() {
   }, []);
 
   const handleExport = (type: 'pdf' | 'csv' | 'html') => {
-    const url = `/api/v1/admin/reports/${type}`;
+    const url = getApiUrl(`/api/v1/admin/reports/${type}`);
     if (type === 'html') {
       window.open(url, '_blank');
     } else {

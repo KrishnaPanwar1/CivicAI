@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { Sliders } from 'lucide-react';
+import { getMediaUrl } from '../../services/api';
 
 interface BeforeAfterSliderProps {
   beforeUrl: string;
@@ -61,7 +62,7 @@ export default function BeforeAfterSlider({
       >
         {/* After Image (Background) */}
         <img
-          src={afterUrl}
+          src={getMediaUrl(afterUrl)}
           alt={afterLabel}
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -72,7 +73,7 @@ export default function BeforeAfterSlider({
           style={{ width: `${sliderPosition}%` }}
         >
           <img
-            src={beforeUrl}
+            src={getMediaUrl(beforeUrl)}
             alt={beforeLabel}
             className="absolute inset-0 w-full h-full object-cover max-w-none"
             style={{ width: containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%' }}

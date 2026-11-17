@@ -43,7 +43,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import BeforeAfterSlider from '../components/complaint/BeforeAfterSlider';
-import api from '../services/api';
+import api, { getApiUrl, getMediaUrl } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 import toast from 'react-hot-toast';
 
@@ -133,7 +133,7 @@ export default function UnifiedPortalPage() {
   }, []);
 
   const handleExport = (type: 'pdf' | 'csv' | 'html') => {
-    const url = `/api/v1/admin/reports/${type}`;
+    const url = getApiUrl(`/api/v1/admin/reports/${type}`);
     if (type === 'html') {
       window.open(url, '_blank');
     } else {
@@ -720,8 +720,8 @@ export default function UnifiedPortalPage() {
                       {beforeMedia && afterMedia ? (
                         <div className="h-52 rounded-xl overflow-hidden shadow-inner">
                           <BeforeAfterSlider
-                            beforeUrl={beforeMedia.file_url}
-                            afterUrl={afterMedia.file_url}
+                            beforeUrl={getMediaUrl(beforeMedia.file_url || beforeMedia.file_path)}
+                            afterUrl={getMediaUrl(afterMedia.file_url || afterMedia.file_path)}
                           />
                         </div>
                       ) : (

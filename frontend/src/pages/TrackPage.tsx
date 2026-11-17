@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import BeforeAfterSlider from '../components/complaint/BeforeAfterSlider';
-import api from '../services/api';
+import api, { getMediaUrl } from '../services/api';
 
 const STATUS_STEPS = [
   { key: 'submitted', label: 'Submitted' },
@@ -265,11 +265,11 @@ export default function TrackPage() {
                   <span>Before & After Resolution Proof (Interactive Comparison)</span>
                 </h2>
                 <BeforeAfterSlider
-                  beforeUrl={
+                  beforeUrl={getMediaUrl(
                     complaint.media.find((m: any) => m.media_type === 'before')?.file_path ||
                     complaint.media[0]?.file_path
-                  }
-                  afterUrl={complaint.media.find((m: any) => m.media_type === 'after')?.file_path}
+                  )}
+                  afterUrl={getMediaUrl(complaint.media.find((m: any) => m.media_type === 'after')?.file_path)}
                 />
               </div>
             )}
@@ -356,7 +356,7 @@ export default function TrackPage() {
                       className="aspect-square rounded-2xl overflow-hidden border border-gray-100 dark:border-navy-300"
                     >
                       <img
-                        src={m.file_path}
+                        src={getMediaUrl(m.file_path)}
                         alt="Grievance evidence"
                         className="w-full h-full object-cover"
                       />

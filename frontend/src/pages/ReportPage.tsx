@@ -17,7 +17,7 @@ import toast from 'react-hot-toast';
 import PhotoUpload, { UploadedMediaItem } from '../components/complaint/PhotoUpload';
 import LocationPicker from '../components/map/LocationPicker';
 import AITriageChips, { AITriageResult } from '../components/complaint/AITriageChips';
-import api from '../services/api';
+import api, { getApiUrl, getMediaUrl } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 
 export const COMPLAINT_CATEGORIES = [
@@ -232,7 +232,7 @@ export default function ReportPage() {
           <div className="pt-2 flex flex-col items-center">
             <div className="p-3 bg-white rounded-2xl shadow-sm border border-gray-100 inline-block">
               <img
-                src={`/api/v1/complaints/${createdComplaint.id}/qr`}
+                src={getApiUrl(`/api/v1/complaints/${createdComplaint.id}/qr`)}
                 alt="Complaint Tracking QR"
                 className="w-36 h-36 mx-auto"
               />
@@ -588,7 +588,7 @@ export default function ReportPage() {
                       {mediaList.map((m, idx) => (
                         <img
                           key={idx}
-                          src={m.previewUrl || m.file_path}
+                          src={m.previewUrl || getMediaUrl(m.file_path)}
                           alt="Evidence"
                           className="w-16 h-16 rounded-xl object-cover border border-gray-200 dark:border-navy-300"
                         />

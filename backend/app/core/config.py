@@ -79,6 +79,18 @@ class Settings(BaseSettings):
 
     # ── Derived Properties ──
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_postgres_url(cls, value: str) -> str:
+        """Use the async PostgreSQL driver for Render's connection URL."""
+        if not isinstance(value, str):
+            return value
+        if value.startswith("postgres://"):
+            return value.replace("postgres://", "postgresql+asyncpg://", 1)
+        if value.startswith("postgresql://"):
+            return value.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return value
+
     @property
     def is_sqlite(self) -> bool:
         """Check if we're using SQLite."""
@@ -87,7 +99,11 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         """Parse CORS origins into a list."""
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [
+            (origin if "://" in origin else f"https://{origin}").rstrip("/")
+            for origin in origins
+        ]
 
     @property
     def allowed_image_type_list(self) -> list[str]:

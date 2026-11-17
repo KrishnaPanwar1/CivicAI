@@ -124,3 +124,50 @@ GeoJSON boundary and ward files are stored in `data/geojson/`.
 docker-compose up -d --build
 ```
 Web app will be available at `http://localhost:3000` and API documentation at `http://localhost:8000/docs`.
+
+## ☁️ Render Deployment
+
+The root `render.yaml` defines a Render Blueprint for the React frontend, FastAPI backend, and PostgreSQL database. Push the repository to GitHub, then create a new Blueprint in Render and select this repository. Render generates the API secret and connects the services automatically.
+
+The Blueprint uses Render's free plans for preview use. Free web services can sleep when idle, their local files (including uploaded images) are ephemeral, and free PostgreSQL databases expire after 30 days. The database starts empty; demo accounts and complaints are not seeded automatically. Upgrade the database and arrange durable file storage before using this deployment for real civic records.
+
+---
+
+## ⚡ Vercel Deployment (Frontend)
+
+CivicAI is pre-configured for instant deployment on [Vercel](https://vercel.com). Both root and frontend `vercel.json` configurations are included with SPA client-side routing rewrites, PWA service worker cache invalidation, and static asset optimizations.
+
+### Option A: Via Vercel Web Dashboard (Recommended)
+
+1. **Push your code to GitHub**:
+   ```bash
+   git add .
+   git commit -m "Configure Vercel deployment and API client"
+   git push origin main
+   ```
+2. Go to [vercel.com/new](https://vercel.com/new) and import your repository (`KrishnaPanwar1/CivicAI`).
+3. In **Project Settings**:
+   - **Framework Preset**: `Vite`
+   - **Root Directory**: `frontend` *(or leave as `./` to use root `vercel.json`)*
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+4. In **Environment Variables**, add:
+   - `VITE_API_BASE_URL`: `https://your-backend-api.onrender.com` *(your deployed FastAPI backend URL, or leave blank if testing preview with local/proxied API)*
+5. Click **Deploy**.
+
+### Option B: Via Vercel CLI
+
+```bash
+# 1. Install Vercel CLI globally
+npm install -g vercel
+
+# 2. Login to Vercel
+vercel login
+
+# 3. Deploy from the frontend directory
+cd frontend
+vercel
+
+# 4. Deploy to production
+vercel --prod
+```

@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../services/api';
+import api, { getMediaUrl } from '../services/api';
 
 const KANBAN_COLUMNS = [
   { key: 'submitted', label: 'New / Triaged', color: 'border-blue-400 bg-blue-50/30' },
@@ -529,7 +529,7 @@ export default function OfficerQueuePage() {
                         className="aspect-video rounded-xl overflow-hidden border border-gray-100"
                       >
                         <img
-                          src={m.file_path}
+                          src={getMediaUrl(m.file_path)}
                           alt="Evidence"
                           className="w-full h-full object-cover"
                         />

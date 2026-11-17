@@ -7,7 +7,7 @@ import {
   MapPin,
   Sparkles,
 } from 'lucide-react';
-import api from '../services/api';
+import api, { getMediaUrl } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 
 export default function MyComplaintsPage() {
@@ -144,7 +144,7 @@ export default function MyComplaintsPage() {
                 <div className="w-16 h-16 rounded-xl bg-gray-100 dark:bg-navy-500 overflow-hidden shrink-0 border border-gray-100 dark:border-navy-300 flex items-center justify-center">
                   {item.thumbnail_url || (item.media && item.media[0]?.file_path) ? (
                     <img
-                      src={item.thumbnail_url || item.media[0]?.file_path}
+                      src={getMediaUrl(item.thumbnail_url || item.media[0]?.file_path)}
                       alt={item.title}
                       className="w-full h-full object-cover"
                     />

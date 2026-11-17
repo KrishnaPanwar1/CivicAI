@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import imageCompression from 'browser-image-compression';
 import { Camera, UploadCloud, X, Loader2 } from 'lucide-react';
-import api from '../../services/api';
+import api, { getMediaUrl } from '../../services/api';
 
 export interface UploadedMediaItem {
   file_path: string;
@@ -101,7 +101,7 @@ export default function PhotoUpload({
               className="relative aspect-square rounded-2xl overflow-hidden border border-gray-200 dark:border-navy-300 group bg-gray-100 dark:bg-navy-400"
             >
               <img
-                src={m.previewUrl || m.file_path}
+                src={m.previewUrl || getMediaUrl(m.file_path)}
                 alt={m.file_name}
                 className="w-full h-full object-cover"
               />

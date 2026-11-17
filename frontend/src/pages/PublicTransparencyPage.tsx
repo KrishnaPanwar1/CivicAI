@@ -22,7 +22,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import BeforeAfterSlider from '../components/complaint/BeforeAfterSlider';
-import api from '../services/api';
+import api, { getMediaUrl } from '../services/api';
 import toast from 'react-hot-toast';
 
 export default function PublicTransparencyPage() {
@@ -430,8 +430,8 @@ export default function PublicTransparencyPage() {
                   {beforeMedia && afterMedia ? (
                     <div className="h-52 rounded-xl overflow-hidden">
                       <BeforeAfterSlider
-                        beforeUrl={beforeMedia.file_url}
-                        afterUrl={afterMedia.file_url}
+                        beforeUrl={getMediaUrl(beforeMedia.file_url || beforeMedia.file_path)}
+                        afterUrl={getMediaUrl(afterMedia.file_url || afterMedia.file_path)}
                       />
                     </div>
                   ) : (
