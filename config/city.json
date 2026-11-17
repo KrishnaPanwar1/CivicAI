@@ -1,0 +1,68 @@
+{
+  "city_name": "Dehradun",
+  "state": "Uttarakhand",
+  "country": "India",
+  "timezone": "Asia/Kolkata",
+  "center": {
+    "latitude": 30.3165,
+    "longitude": 78.0322
+  },
+  "default_zoom": 13,
+  "boundary_geojson": "data/geojson/dehradun_boundary.geojson",
+  "wards_geojson": "data/geojson/dehradun_wards.geojson",
+  "branding": {
+    "primary_color": "#0B1220",
+    "accent_color": "#F59E0B",
+    "resolved_color": "#14B8A6",
+    "breach_color": "#F43F5E",
+    "light_bg": "#F8FAFC"
+  },
+  "departments": [
+    {
+      "name": "Roads & Infrastructure",
+      "slug": "roads-infrastructure",
+      "categories": ["pothole_road_damage", "damaged_footpath", "landslide_debris_on_road"]
+    },
+    {
+      "name": "Sanitation & Waste",
+      "slug": "sanitation-waste",
+      "categories": ["garbage_dump", "overflowing_bin", "illegal_dumping_burning"]
+    },
+    {
+      "name": "Water Supply & Sewerage",
+      "slug": "water-sewerage",
+      "categories": ["water_leakage", "sewer_overflow"]
+    },
+    {
+      "name": "Electricity & Street Lighting",
+      "slug": "electricity-lighting",
+      "categories": ["broken_streetlight"]
+    },
+    {
+      "name": "Drainage & Flood Control",
+      "slug": "drainage-flood",
+      "categories": ["waterlogging_drain_blockage"]
+    },
+    {
+      "name": "Parks & Environment",
+      "slug": "parks-environment",
+      "categories": ["fallen_tree", "noise_air_pollution"]
+    },
+    {
+      "name": "Traffic & Encroachment",
+      "slug": "traffic-encroachment",
+      "categories": ["encroachment"]
+    },
+    {
+      "name": "Public Health & Animal Control",
+      "slug": "public-health-animal",
+      "categories": ["stray_animals", "open_manhole", "other"]
+    }
+  ],
+  "sla_defaults": {
+    "critical": {"resolution_hours": 4, "l1": 2, "l2": 3, "l3": 4},
+    "high": {"resolution_hours": 24, "l1": 12, "l2": 18, "l3": 24},
+    "medium": {"resolution_hours": 72, "l1": 36, "l2": 54, "l3": 72},
+    "low": {"resolution_hours": 168, "l1": 84, "l2": 126, "l3": 168}
+  }
+}

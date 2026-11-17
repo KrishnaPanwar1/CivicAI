@@ -1,0 +1,29 @@
+{
+  "type": "FeatureCollection",
+  "name": "Dehradun City Boundary",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Dehradun Municipal Corporation",
+        "city": "Dehradun",
+        "state": "Uttarakhand"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [77.950, 30.250],
+            [78.120, 30.250],
+            [78.150, 30.330],
+            [78.130, 30.400],
+            [78.020, 30.420],
+            [77.960, 30.370],
+            [77.930, 30.310],
+            [77.950, 30.250]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "app": {
+    "name": "CivicAI",
+    "tagline": "रिपोर्ट करें। ट्रैक करें। समाधान पाएं।",
+    "description": "आपके शहर के लिए AI-संचालित सार्वजनिक शिकायत प्रबंधन"
+  },
+  "nav": {
+    "home": "होम",
+    "report": "शिकायत दर्ज करें",
+    "track": "शिकायत ट्रैक करें",
+    "login": "लॉगिन",
+    "register": "रजिस्टर",
+    "dashboard": "डैशबोर्ड",
+    "my_complaints": "मेरी शिकायतें",
+    "logout": "लॉगआउट"
+  },
+  "landing": {
+    "hero_title": "आपका शहर, आपकी आवाज़",
+    "hero_subtitle": "30 सेकंड में सार्वजनिक समस्याओं की रिपोर्ट करें। AI तुरंत वर्गीकृत करे। समाधान पारदर्शी रूप से ट्रैक करें।",
+    "cta_report": "समस्या रिपोर्ट करें",
+    "cta_track": "शिकायत ट्रैक करें",
+    "stats_reported": "रिपोर्ट की गई समस्याएं",
+    "stats_resolved": "समाधान किया गया",
+    "stats_avg_time": "औसत समाधान समय",
+    "stats_satisfaction": "नागरिक रेटिंग"
+  },
+  "auth": {
+    "login_title": "वापस स्वागत है",
+    "login_subtitle": "अपने CivicAI खाते में साइन इन करें",
+    "register_title": "CivicAI से जुड़ें",
+    "register_subtitle": "समस्याओं की रिपोर्ट और ट्रैक करने के लिए खाता बनाएं",
+    "email": "ईमेल",
+    "password": "पासवर्ड",
+    "full_name": "पूरा नाम",
+    "phone": "फोन (वैकल्पिक)",
+    "login_button": "साइन इन करें",
+    "register_button": "खाता बनाएं",
+    "or_register": "खाता नहीं है?",
+    "or_login": "पहले से खाता है?",
+    "forgot_password": "पासवर्ड भूल गए?"
+  },
+  "report": {
+    "step_1": "फोटो",
+    "step_2": "स्थान",
+    "step_3": "पुष्टि",
+    "upload_photo": "फोटो अपलोड करें",
+    "take_photo": "फोटो लें",
+    "drag_drop": "अपलोड के लिए खींचें और छोड़ें या क्लिक करें",
+    "describe": "समस्या का वर्णन करें",
+    "category": "श्रेणी",
+    "location": "स्थान",
+    "use_my_location": "मेरा स्थान उपयोग करें",
+    "search_address": "पता खोजें...",
+    "anonymous": "गुमनाम रूप से रिपोर्ट करें",
+    "submit": "रिपोर्ट सबमिट करें",
+    "submitting": "सबमिट हो रहा है..."
+  },
+  "status": {
+    "submitted": "प्रस्तुत",
+    "ai_triaged": "AI वर्गीकृत",
+    "assigned": "सौंपा गया",
+    "acknowledged": "स्वीकृत",
+    "in_progress": "प्रगति में",
+    "resolved": "समाधान हुआ",
+    "verified": "सत्यापित",
+    "closed": "बंद",
+    "reopened": "पुनः खोला",
+    "rejected": "अस्वीकृत"
+  },
+  "priority": {
+    "critical": "गंभीर",
+    "high": "उच्च",
+    "medium": "मध्यम",
+    "low": "कम"
+  },
+  "common": {
+    "loading": "लोड हो रहा है...",
+    "error": "कुछ गलत हो गया",
+    "retry": "पुनः प्रयास करें",
+    "save": "सहेजें",
+    "cancel": "रद्द करें",
+    "delete": "हटाएं",
+    "edit": "संपादित करें",
+    "search": "खोजें...",
+    "no_results": "कोई परिणाम नहीं",
+    "back": "वापस"
+  }
+}

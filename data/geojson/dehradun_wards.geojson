@@ -1,0 +1,102 @@
+{
+  "type": "FeatureCollection",
+  "name": "Dehradun Wards",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": 1, "code": "WRD-01", "name": "Clock Tower & Paltan Bazaar", "population": 42000, "area_sqkm": 2.4 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[78.025, 30.315], [78.045, 30.315], [78.045, 30.330], [78.025, 30.330], [78.025, 30.315]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 2, "code": "WRD-02", "name": "Rajpur Road North", "population": 36000, "area_sqkm": 3.8 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[78.045, 30.330], [78.085, 30.330], [78.085, 30.370], [78.045, 30.370], [78.045, 30.330]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 3, "code": "WRD-03", "name": "Dalanwala Heritage", "population": 29000, "area_sqkm": 3.1 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[78.045, 30.305], [78.075, 30.305], [78.075, 30.330], [78.045, 30.330], [78.045, 30.305]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 4, "code": "WRD-04", "name": "Ballupur & FRI Sector", "population": 38500, "area_sqkm": 4.5 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[77.985, 30.320], [78.025, 30.320], [78.025, 30.355], [77.985, 30.355], [77.985, 30.320]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 5, "code": "WRD-05", "name": "Prem Nagar Campus", "population": 48000, "area_sqkm": 5.2 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[77.935, 30.320], [77.985, 30.320], [77.985, 30.360], [77.935, 30.360], [77.935, 30.320]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 6, "code": "WRD-06", "name": "Jakhan & Canal Road", "population": 31000, "area_sqkm": 3.6 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[78.065, 30.350], [78.105, 30.350], [78.105, 30.395], [78.065, 30.395], [78.065, 30.350]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 7, "code": "WRD-07", "name": "Dharampur & Haridwar Bypass", "population": 52000, "area_sqkm": 4.1 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[78.035, 30.285], [78.075, 30.285], [78.075, 30.305], [78.035, 30.305], [78.035, 30.285]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 8, "code": "WRD-08", "name": "Patel Nagar Industrial", "population": 58000, "area_sqkm": 4.8 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[77.995, 30.280], [78.035, 30.280], [78.035, 30.315], [77.995, 30.315], [77.995, 30.280]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 9, "code": "WRD-09", "name": "Majra & Transport Nagar", "population": 46000, "area_sqkm": 4.3 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[77.975, 30.260], [78.020, 30.260], [78.020, 30.290], [77.975, 30.290], [77.975, 30.260]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 10, "code": "WRD-10", "name": "Karanpur & Survey Chowk", "population": 34000, "area_sqkm": 2.2 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[78.045, 30.320], [78.065, 30.320], [78.065, 30.345], [78.045, 30.345], [78.045, 30.320]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 11, "code": "WRD-11", "name": "Clement Town Cantonment", "population": 39000, "area_sqkm": 5.9 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[78.010, 30.240], [78.060, 30.240], [78.060, 30.280], [78.010, 30.280], [78.010, 30.240]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": 12, "code": "WRD-12", "name": "Raipur Green Belt", "population": 28000, "area_sqkm": 6.4 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[78.075, 30.290], [78.130, 30.290], [78.130, 30.340], [78.075, 30.340], [78.075, 30.290]]]
+      }
+    }
+  ]
+}

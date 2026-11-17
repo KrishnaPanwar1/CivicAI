@@ -1,0 +1,88 @@
+{
+  "app": {
+    "name": "CivicAI",
+    "tagline": "Report. Track. Resolve.",
+    "description": "AI-powered public grievance management for your city"
+  },
+  "nav": {
+    "home": "Home",
+    "report": "Report Issue",
+    "track": "Track Complaint",
+    "login": "Login",
+    "register": "Register",
+    "dashboard": "Dashboard",
+    "my_complaints": "My Complaints",
+    "logout": "Logout"
+  },
+  "landing": {
+    "hero_title": "Your City, Your Voice",
+    "hero_subtitle": "Report public problems in 30 seconds. AI triages instantly. Track resolution transparently.",
+    "cta_report": "Report a Problem",
+    "cta_track": "Track Complaint",
+    "stats_reported": "Issues Reported",
+    "stats_resolved": "Resolved",
+    "stats_avg_time": "Avg. Resolution",
+    "stats_satisfaction": "Citizen Rating"
+  },
+  "auth": {
+    "login_title": "Welcome Back",
+    "login_subtitle": "Sign in to your CivicAI account",
+    "register_title": "Join CivicAI",
+    "register_subtitle": "Create an account to report and track issues",
+    "email": "Email",
+    "password": "Password",
+    "full_name": "Full Name",
+    "phone": "Phone (optional)",
+    "login_button": "Sign In",
+    "register_button": "Create Account",
+    "or_register": "Don't have an account?",
+    "or_login": "Already have an account?",
+    "forgot_password": "Forgot password?"
+  },
+  "report": {
+    "step_1": "Snap",
+    "step_2": "Locate",
+    "step_3": "Confirm",
+    "upload_photo": "Upload Photo",
+    "take_photo": "Take Photo",
+    "drag_drop": "Drag & drop or click to upload",
+    "describe": "Describe the issue",
+    "category": "Category",
+    "location": "Location",
+    "use_my_location": "Use My Location",
+    "search_address": "Search address...",
+    "anonymous": "Report anonymously",
+    "submit": "Submit Report",
+    "submitting": "Submitting..."
+  },
+  "status": {
+    "submitted": "Submitted",
+    "ai_triaged": "AI Triaged",
+    "assigned": "Assigned",
+    "acknowledged": "Acknowledged",
+    "in_progress": "In Progress",
+    "resolved": "Resolved",
+    "verified": "Verified",
+    "closed": "Closed",
+    "reopened": "Reopened",
+    "rejected": "Rejected"
+  },
+  "priority": {
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Something went wrong",
+    "retry": "Try Again",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "search": "Search...",
+    "no_results": "No results found",
+    "back": "Back"
+  }
+}
