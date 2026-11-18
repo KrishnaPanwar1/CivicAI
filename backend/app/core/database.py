@@ -8,6 +8,7 @@ override settings before initialization.
 
 from __future__ import annotations
 
+import ssl
 from typing import AsyncGenerator
 
 from sqlalchemy import event
@@ -31,6 +32,12 @@ _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 
 
+def _create_postgres_ssl_context(root_cert_path: str | None) -> ssl.SSLContext:
+    if root_cert_path:
+        return ssl.create_default_context(cafile=root_cert_path)
+    return ssl.create_default_context()
+
+
 def get_engine() -> AsyncEngine:
     """Get or create the async engine (lazy singleton)."""
     global _engine
@@ -44,10 +51,8 @@ def get_engine() -> AsyncEngine:
         if settings.is_sqlite:
             connect_args["check_same_thread"] = False
         else:
-            import ssl
-
             connect_args.update({
-                "ssl": ssl.create_default_context(),
+                "ssl": _create_postgres_ssl_context(settings.database_ssl_root_cert),
                 "timeout": 10,
                 "command_timeout": 30,
             })

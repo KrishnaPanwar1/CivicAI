@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     # ── Database ──
     # Keep development startup aligned with scripts/seed.py regardless of the working directory.
     database_url: str = f"sqlite+aiosqlite:///{(_REPOSITORY_ROOT / 'civicai.db').as_posix()}"
+    database_ssl_root_cert: str | None = None
 
     # ── Supabase Auth ──
     supabase_url: str | None = None
