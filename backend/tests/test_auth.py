@@ -5,6 +5,14 @@ from __future__ import annotations
 import pytest
 from httpx import AsyncClient
 
+from app.models.user import User
+
+
+def test_user_datetime_columns_match_timezone_aware_database():
+    """User timestamps must bind as timestamptz for PostgreSQL."""
+    for column_name in ("created_at", "updated_at"):
+        assert User.__table__.c[column_name].type.timezone is True
+
 
 @pytest.mark.asyncio
 async def test_health_check(client: AsyncClient):
