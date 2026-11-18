@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../services/api';
+import { signInWithPassword, signUpWithPassword } from '../services/auth';
 import { useAuthStore } from '../stores/authStore';
 
 export default function LoginPage() {
@@ -28,25 +28,24 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const endpoint = isRegister ? '/auth/register' : '/auth/login';
-      const payload = isRegister
-        ? form
-        : { email: form.email, password: form.password };
-
-      const { data } = await api.post(endpoint, payload);
-
-      // Fetch user profile
-      const { data: user } = await api.get('/auth/me', {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-
-      login(user, data.access_token, data.refresh_token);
-      toast.success(isRegister ? 'Account created!' : 'Welcome back!');
-      navigate('/');
+      if (isRegister) {
+        const user = await signUpWithPassword(form.email, form.password, form.full_name, form.phone);
+        if (!user) {
+          toast.success('Account created. Check your email to confirm it before signing in.');
+          setIsRegister(false);
+          return;
+        }
+        login(user);
+        toast.success('Account created!');
+        navigate(user.role === 'citizen' ? '/citizen' : '/municipal-console');
+      } else {
+        const user = await signInWithPassword(form.email, form.password);
+        login(user);
+        toast.success('Welcome back!');
+        navigate(user.role === 'citizen' ? '/citizen' : '/municipal-console');
+      }
     } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        'Something went wrong';
+      const message = err instanceof Error ? err.message : 'Something went wrong';
       toast.error(message);
     } finally {
       setLoading(false);
@@ -179,49 +178,6 @@ export default function LoginPage() {
             </button>
           </div>
 
-          {/* Quick Demo Switcher */}
-          <div className="mt-6 pt-5 border-t border-gray-200 dark:border-navy-300">
-            <div className="text-center text-xs font-bold text-gray-400 uppercase tracking-wider mb-2.5">
-              Quick Demo Personas
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, email: 'admin@civicai.gov.in', password: 'password123' })}
-                className="p-2 rounded-lg bg-gray-50 dark:bg-navy-300 border border-gray-200 dark:border-navy-200 hover:border-saffron text-left transition"
-              >
-                <div className="font-bold text-navy dark:text-white">City Admin</div>
-                <div className="text-[10px] text-gray-500 truncate">admin@civicai.gov.in</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, email: 'officer@civicai.gov.in', password: 'password123' })}
-                className="p-2 rounded-lg bg-gray-50 dark:bg-navy-300 border border-gray-200 dark:border-navy-200 hover:border-saffron text-left transition"
-              >
-                <div className="font-bold text-navy dark:text-white">Dept Officer</div>
-                <div className="text-[10px] text-gray-500 truncate">officer@civicai.gov.in</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, email: 'worker@civicai.gov.in', password: 'password123' })}
-                className="p-2 rounded-lg bg-gray-50 dark:bg-navy-300 border border-gray-200 dark:border-navy-200 hover:border-saffron text-left transition"
-              >
-                <div className="font-bold text-navy dark:text-white">Field Worker</div>
-                <div className="text-[10px] text-gray-500 truncate">worker@civicai.gov.in</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, email: 'citizen@civicai.gov.in', password: 'password123' })}
-                className="p-2 rounded-lg bg-gray-50 dark:bg-navy-300 border border-gray-200 dark:border-navy-200 hover:border-saffron text-left transition"
-              >
-                <div className="font-bold text-navy dark:text-white">Citizen</div>
-                <div className="text-[10px] text-gray-500 truncate">citizen@civicai.gov.in</div>
-              </button>
-            </div>
-          </div>
         </div>
       </motion.div>
     </div>

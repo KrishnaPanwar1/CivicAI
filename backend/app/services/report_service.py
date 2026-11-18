@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.ai_prediction import AICorrection
+from app.models.ai_prediction import AICorrection, AIPrediction
 from app.models.complaint import Complaint
 from app.models.department import Department
 from app.models.enums import ComplaintStatus
@@ -21,42 +21,74 @@ from app.models.ward import Ward
 class ReportService:
     """Service for executive civic intelligence reports (F9)."""
 
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, tenant_id: int | None = None) -> None:
         self.db = db
+        self.tenant_id = tenant_id
 
     async def get_report_data(self) -> dict[str, Any]:
         """Aggregate comprehensive metrics for reporting."""
-        total_q = await self.db.execute(select(func.count(Complaint.id)))
+        tenant_filter = (
+            [Complaint.tenant_id == self.tenant_id] if self.tenant_id is not None else []
+        )
+        total_q = await self.db.execute(
+            select(func.count(Complaint.id)).where(*tenant_filter)
+        )
         total = total_q.scalar() or 0
 
         resolved_q = await self.db.execute(
             select(func.count(Complaint.id)).where(
+                *tenant_filter,
                 Complaint.status.in_([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED])
             )
         )
         resolved = resolved_q.scalar() or 0
 
         breached_q = await self.db.execute(
-            select(func.count(Complaint.id)).where(Complaint.is_sla_breached == True)  # noqa: E712
+            select(func.count(Complaint.id)).where(
+                *tenant_filter,
+                Complaint.is_sla_breached == True,  # noqa: E712
+            )
         )
         breached = breached_q.scalar() or 0
 
         sla_rate = round(max(0.0, 100.0 - (breached / total * 100.0)), 1) if total > 0 else 100.0
 
         # AI Corrections vs total AI triage
-        ai_corrections_q = await self.db.execute(select(func.count(AICorrection.id)))
+        ai_corrections_stmt = (
+            select(func.count(AICorrection.id))
+            .join(AIPrediction, AICorrection.prediction_id == AIPrediction.id)
+            .join(Complaint, AIPrediction.complaint_id == Complaint.id)
+        )
+        if self.tenant_id is not None:
+            ai_corrections_stmt = ai_corrections_stmt.where(
+                Complaint.tenant_id == self.tenant_id
+            )
+        ai_corrections_q = await self.db.execute(ai_corrections_stmt)
         ai_corrections_count = ai_corrections_q.scalar() or 0
         ai_accuracy = round(max(0.0, 100.0 - (ai_corrections_count / max(1, total) * 100.0)), 1)
 
         # Department performance
-        depts_res = await self.db.execute(select(Department).order_by(Department.name))
+        dept_filters = (
+            [Department.tenant_id == self.tenant_id]
+            if self.tenant_id is not None
+            else []
+        )
+        depts_res = await self.db.execute(
+            select(Department).where(*dept_filters).order_by(Department.name)
+        )
         departments = depts_res.scalars().all()
         dept_rows = []
         for d in departments:
-            d_total_q = await self.db.execute(select(func.count(Complaint.id)).where(Complaint.department_id == d.id))
+            d_total_q = await self.db.execute(
+                select(func.count(Complaint.id)).where(
+                    *tenant_filter,
+                    Complaint.department_id == d.id,
+                )
+            )
             d_tot = d_total_q.scalar() or 0
             d_res_q = await self.db.execute(
                 select(func.count(Complaint.id)).where(
+                    *tenant_filter,
                     Complaint.department_id == d.id,
                     Complaint.status.in_([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED]),
                 )
@@ -64,7 +96,9 @@ class ReportService:
             d_res = d_res_q.scalar() or 0
             d_breach_q = await self.db.execute(
                 select(func.count(Complaint.id)).where(
-                    Complaint.department_id == d.id, Complaint.is_sla_breached == True  # noqa: E712
+                    *tenant_filter,
+                    Complaint.department_id == d.id,
+                    Complaint.is_sla_breached == True,  # noqa: E712
                 )
             )
             d_br = d_breach_q.scalar() or 0
@@ -83,6 +117,7 @@ class ReportService:
             select(Complaint)
             .options(selectinload(Complaint.ward), selectinload(Complaint.department))
             .where(
+                *tenant_filter,
                 Complaint.status.not_in([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED])
             )
             .order_by(Complaint.created_at.asc())
@@ -121,8 +156,10 @@ class ReportService:
         stmt = (
             select(Complaint)
             .options(selectinload(Complaint.ward), selectinload(Complaint.department))
-            .order_by(Complaint.created_at.desc())
         )
+        if self.tenant_id is not None:
+            stmt = stmt.where(Complaint.tenant_id == self.tenant_id)
+        stmt = stmt.order_by(Complaint.created_at.desc())
         res = await self.db.execute(stmt)
         complaints = res.scalars().all()
 

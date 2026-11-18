@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -12,10 +12,11 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app.api.dependencies import DbSession, OptionalUser
+from app.api.dependencies import DbSession, OptionalUser, RequireAdmin
 from app.models.complaint import Complaint
 from app.models.department import Department
-from app.models.enums import ComplaintStatus, Priority
+from app.models.enums import ComplaintStatus, Priority, UserRole
+from app.models.tenant import Tenant
 from app.models.ward import Ward
 from app.services.report_service import ReportService
 from ml.detectors.hotspot_detector import HotspotDetector
@@ -30,24 +31,51 @@ async def get_analytics(
     user: OptionalUser = None,
 ) -> dict[str, Any]:
     """Retrieve city-wide KPI metrics, ward risks, and department SLA performance."""
+    if user is None:
+        tenant_result = await db.execute(
+            select(Tenant.id)
+            .where(Tenant.is_active.is_(True))
+            .order_by(Tenant.id)
+            .limit(1)
+        )
+        tenant_id = tenant_result.scalar_one_or_none() or 0
+    else:
+        tenant_id = user.tenant_id
+    period_start = datetime.now(timezone.utc) - timedelta(days=days)
+
     # 1. Total counts by status
-    total_result = await db.execute(select(func.count(Complaint.id)))
+    total_result = await db.execute(
+        select(func.count(Complaint.id)).where(
+            Complaint.tenant_id == tenant_id,
+            Complaint.created_at >= period_start,
+        )
+    )
     total_complaints = total_result.scalar() or 0
 
     resolved_result = await db.execute(
         select(func.count(Complaint.id)).where(
+            Complaint.tenant_id == tenant_id,
+            Complaint.created_at >= period_start,
             Complaint.status.in_([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED])
         )
     )
     resolved_complaints = resolved_result.scalar() or 0
 
     in_progress_result = await db.execute(
-        select(func.count(Complaint.id)).where(Complaint.status == ComplaintStatus.IN_PROGRESS)
+        select(func.count(Complaint.id)).where(
+            Complaint.tenant_id == tenant_id,
+            Complaint.created_at >= period_start,
+            Complaint.status == ComplaintStatus.IN_PROGRESS,
+        )
     )
     in_progress_complaints = in_progress_result.scalar() or 0
 
     breached_result = await db.execute(
-        select(func.count(Complaint.id)).where(Complaint.is_sla_breached == True)  # noqa: E712
+        select(func.count(Complaint.id)).where(
+            Complaint.tenant_id == tenant_id,
+            Complaint.created_at >= period_start,
+            Complaint.is_sla_breached == True,  # noqa: E712
+        )
     )
     sla_breach_count = breached_result.scalar() or 0
 
@@ -58,19 +86,25 @@ async def get_analytics(
 
     # 3. Citizen satisfaction average
     rating_result = await db.execute(
-        select(func.avg(Complaint.citizen_rating)).where(Complaint.citizen_rating.isnot(None))
+        select(func.avg(Complaint.citizen_rating)).where(
+            Complaint.tenant_id == tenant_id,
+            Complaint.created_at >= period_start,
+            Complaint.citizen_rating.isnot(None),
+        )
     )
     avg_rating = rating_result.scalar()
-    citizen_satisfaction = round(float(avg_rating), 1) if avg_rating is not None else 4.6
+    citizen_satisfaction = round(float(avg_rating), 1) if avg_rating is not None else 0.0
 
     # 4. Avg resolution time in hours
     res_complaints_res = await db.execute(
         select(Complaint.created_at, Complaint.resolved_at).where(
-            Complaint.resolved_at.isnot(None)
+            Complaint.tenant_id == tenant_id,
+            Complaint.created_at >= period_start,
+            Complaint.resolved_at.isnot(None),
         ).limit(500)
     )
     res_rows = res_complaints_res.all()
-    avg_resolution_hours = 28.5  # sensible civic default
+    avg_resolution_hours = 0.0
     if res_rows:
         durations = [
             (row[1] - row[0]).total_seconds() / 3600.0
@@ -83,6 +117,10 @@ async def get_analytics(
     # 5. Category breakdown
     cat_query = await db.execute(
         select(Complaint.category, func.count(Complaint.id))
+        .where(
+            Complaint.tenant_id == tenant_id,
+            Complaint.created_at >= period_start,
+        )
         .group_by(Complaint.category)
         .order_by(func.count(Complaint.id).desc())
     )
@@ -98,23 +136,35 @@ async def get_analytics(
     # 6. Priority breakdown
     pri_query = await db.execute(
         select(Complaint.priority, func.count(Complaint.id))
+        .where(
+            Complaint.tenant_id == tenant_id,
+            Complaint.created_at >= period_start,
+        )
         .group_by(Complaint.priority)
     )
     priority_counts = {pri: count for pri, count in pri_query.all()}
 
     # 7. Ward breakdown with risk level
-    wards_res = await db.execute(select(Ward).order_by(Ward.code))
+    wards_res = await db.execute(
+        select(Ward).where(Ward.tenant_id == tenant_id).order_by(Ward.code)
+    )
     all_wards = wards_res.scalars().all()
 
     ward_breakdown = []
     for w in all_wards:
         w_total_res = await db.execute(
-            select(func.count(Complaint.id)).where(Complaint.ward_id == w.id)
+            select(func.count(Complaint.id)).where(
+                Complaint.tenant_id == tenant_id,
+                Complaint.created_at >= period_start,
+                Complaint.ward_id == w.id,
+            )
         )
         w_total = w_total_res.scalar() or 0
 
         w_breach_res = await db.execute(
             select(func.count(Complaint.id)).where(
+                Complaint.tenant_id == tenant_id,
+                Complaint.created_at >= period_start,
                 Complaint.ward_id == w.id, Complaint.is_sla_breached == True  # noqa: E712
             )
         )
@@ -122,6 +172,8 @@ async def get_analytics(
 
         w_resolved_res = await db.execute(
             select(func.count(Complaint.id)).where(
+                Complaint.tenant_id == tenant_id,
+                Complaint.created_at >= period_start,
                 Complaint.ward_id == w.id,
                 Complaint.status.in_([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED]),
             )
@@ -146,18 +198,28 @@ async def get_analytics(
         })
 
     # 8. Department breakdown
-    depts_res = await db.execute(select(Department).order_by(Department.name))
+    depts_res = await db.execute(
+        select(Department)
+        .where(Department.tenant_id == tenant_id)
+        .order_by(Department.name)
+    )
     all_depts = depts_res.scalars().all()
 
     department_breakdown = []
     for d in all_depts:
         d_total_res = await db.execute(
-            select(func.count(Complaint.id)).where(Complaint.department_id == d.id)
+            select(func.count(Complaint.id)).where(
+                Complaint.tenant_id == tenant_id,
+                Complaint.created_at >= period_start,
+                Complaint.department_id == d.id,
+            )
         )
         d_total = d_total_res.scalar() or 0
 
         d_resolved_res = await db.execute(
             select(func.count(Complaint.id)).where(
+                Complaint.tenant_id == tenant_id,
+                Complaint.created_at >= period_start,
                 Complaint.department_id == d.id,
                 Complaint.status.in_([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED]),
             )
@@ -166,6 +228,8 @@ async def get_analytics(
 
         d_breached_res = await db.execute(
             select(func.count(Complaint.id)).where(
+                Complaint.tenant_id == tenant_id,
+                Complaint.created_at >= period_start,
                 Complaint.department_id == d.id, Complaint.is_sla_breached == True  # noqa: E712
             )
         )
@@ -207,8 +271,30 @@ async def get_geo_layers(
     user: OptionalUser = None,
 ) -> dict[str, Any]:
     """Return map layers: GeoJSON complaints, ward choropleth polygons, and ML hotspot clusters."""
+    if user is None:
+        tenant_result = await db.execute(
+            select(Tenant.id)
+            .where(Tenant.is_active.is_(True))
+            .order_by(Tenant.id)
+            .limit(1)
+        )
+        tenant_id = tenant_result.scalar_one_or_none() or 0
+    else:
+        tenant_id = user.tenant_id
+    is_staff = user is not None and user.role in {
+        UserRole.ADMIN,
+        UserRole.OFFICER,
+        UserRole.FIELD_WORKER,
+    }
+
     # 1. Fetch complaints
-    stmt = select(Complaint).options(selectinload(Complaint.ward)).order_by(Complaint.created_at.desc()).limit(1000)
+    stmt = (
+        select(Complaint)
+        .where(Complaint.tenant_id == tenant_id)
+        .options(selectinload(Complaint.ward))
+        .order_by(Complaint.created_at.desc())
+        .limit(1000)
+    )
     res = await db.execute(stmt)
     complaints = res.scalars().all()
 
@@ -221,6 +307,8 @@ async def get_geo_layers(
         if category_filter and c.category != category_filter:
             continue
 
+        latitude = c.latitude if is_staff else round(c.latitude, 3)
+        longitude = c.longitude if is_staff else round(c.longitude, 3)
         c_dict = {
             "id": c.id,
             "tracking_id": c.tracking_id,
@@ -228,20 +316,21 @@ async def get_geo_layers(
             "category": c.category,
             "priority": c.priority,
             "status": c.status,
-            "latitude": c.latitude,
-            "longitude": c.longitude,
-            "is_sla_breached": c.is_sla_breached,
-            "escalation_level": c.escalation_level,
+            "latitude": latitude,
+            "longitude": longitude,
             "ward_name": c.ward.name if c.ward else "General",
             "created_at": c.created_at.isoformat() if c.created_at else None,
         }
+        if is_staff:
+            c_dict["is_sla_breached"] = c.is_sla_breached
+            c_dict["escalation_level"] = c.escalation_level
         complaint_dicts_for_hotspots.append(c_dict)
 
         features.append({
             "type": "Feature",
             "geometry": {
                 "type": "Point",
-                "coordinates": [c.longitude, c.latitude],
+                "coordinates": [longitude, latitude],
             },
             "properties": {
                 "id": c.id,
@@ -250,13 +339,14 @@ async def get_geo_layers(
                 "category": c.category,
                 "priority": c.priority,
                 "status": c.status,
-                "is_sla_breached": c.is_sla_breached,
-                "escalation_level": c.escalation_level,
                 "ward_name": c.ward.name if c.ward else None,
-                "address": c.address,
                 "created_at": c.created_at.isoformat() if c.created_at else None,
             },
         })
+        if is_staff:
+            features[-1]["properties"]["is_sla_breached"] = c.is_sla_breached
+            features[-1]["properties"]["escalation_level"] = c.escalation_level
+            features[-1]["properties"]["address"] = c.address
 
     complaints_geojson = {
         "type": "FeatureCollection",
@@ -341,14 +431,20 @@ async def get_geo_layers(
 @router.get("/daily-brief")
 async def get_daily_brief(
     db: DbSession,
-    user: OptionalUser = None,
+    admin: RequireAdmin,
 ) -> dict[str, Any]:
     """E9 AI Daily Brief: Automated narrative intelligence summary of city operations."""
     # Count open, critical, breached
     now = datetime.now(timezone.utc)
+    tenant_result = await db.execute(
+        select(Tenant).where(Tenant.id == admin.tenant_id)
+    )
+    tenant = tenant_result.scalar_one_or_none()
+    city_name = tenant.name if tenant else "Municipal Corporation"
 
     total_open_res = await db.execute(
         select(func.count(Complaint.id)).where(
+            Complaint.tenant_id == admin.tenant_id,
             Complaint.status.not_in([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED, ComplaintStatus.REJECTED])
         )
     )
@@ -356,6 +452,7 @@ async def get_daily_brief(
 
     critical_res = await db.execute(
         select(func.count(Complaint.id)).where(
+            Complaint.tenant_id == admin.tenant_id,
             Complaint.priority == Priority.CRITICAL,
             Complaint.status.not_in([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED]),
         )
@@ -364,6 +461,7 @@ async def get_daily_brief(
 
     breached_res = await db.execute(
         select(func.count(Complaint.id)).where(
+            Complaint.tenant_id == admin.tenant_id,
             Complaint.is_sla_breached == True,  # noqa: E712
             Complaint.status.not_in([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED]),
         )
@@ -373,16 +471,20 @@ async def get_daily_brief(
     # Top category today
     top_cat_res = await db.execute(
         select(Complaint.category, func.count(Complaint.id))
-        .where(Complaint.status.not_in([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED]))
+        .where(
+            Complaint.tenant_id == admin.tenant_id,
+            Complaint.created_at >= now.replace(hour=0, minute=0, second=0, microsecond=0),
+            Complaint.status.not_in([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED]),
+        )
         .group_by(Complaint.category)
         .order_by(func.count(Complaint.id).desc())
         .limit(1)
     )
     top_cat_row = top_cat_res.first()
-    top_category = top_cat_row[0].replace("_", " ").title() if top_cat_row else "Road Infrastructure"
+    top_category = top_cat_row[0].replace("_", " ").title() if top_cat_row else "No active reports"
 
     summary_text = (
-        f"Operational Overview for Dehradun Municipal Corporation: {total_open} grievances currently active. "
+        f"Operational Overview for {city_name}: {total_open} grievances currently active. "
         f"{critical_count} critical safety hazards flagged by ML triage require immediate intervention. "
         f"{breached_open} complaints have crossed standard SLA thresholds. Primary citizen grievance cluster is currently "
         f"focused on '{top_category}'."
@@ -391,12 +493,12 @@ async def get_daily_brief(
     action_items = [
         f"Dispatch emergency response teams to resolve {critical_count} critical safety hazards.",
         f"Escalate {breached_open} overdue tickets to respective Zonal Commissioners.",
-        f"Review Paltan Bazaar and Rajpur Road sanitation corridors ahead of morning commute.",
+        "Review ward-level trends and prioritize high-risk areas.",
     ]
 
     return {
         "generated_at": now.isoformat(),
-        "city": "Dehradun",
+        "city": city_name,
         "summary": summary_text,
         "open_tickets": total_open,
         "critical_tickets": critical_count,
@@ -409,7 +511,7 @@ async def get_daily_brief(
 @router.get("/sla-breaches")
 async def get_sla_breaches(
     db: DbSession,
-    user: OptionalUser = None,
+    admin: RequireAdmin,
 ) -> list[dict[str, Any]]:
     """List complaints currently breaching or at imminent risk of SLA breach."""
     now = datetime.now(timezone.utc)
@@ -417,6 +519,7 @@ async def get_sla_breaches(
         select(Complaint)
         .options(selectinload(Complaint.ward), selectinload(Complaint.department), selectinload(Complaint.assignee))
         .where(
+            Complaint.tenant_id == admin.tenant_id,
             Complaint.is_sla_breached == True,  # noqa: E712
             Complaint.status.not_in([ComplaintStatus.RESOLVED, ComplaintStatus.VERIFIED, ComplaintStatus.CLOSED, ComplaintStatus.REJECTED]),
         )
@@ -456,10 +559,10 @@ async def get_sla_breaches(
 @router.get("/reports/csv")
 async def export_csv_report(
     db: DbSession,
-    user: OptionalUser = None,
+    admin: RequireAdmin,
 ) -> Response:
     """Download all complaint records as CSV (F9)."""
-    service = ReportService(db)
+    service = ReportService(db, tenant_id=admin.tenant_id)
     csv_text = await service.generate_csv()
     return Response(
         content=csv_text,
@@ -471,10 +574,10 @@ async def export_csv_report(
 @router.get("/reports/html")
 async def preview_html_report(
     db: DbSession,
-    user: OptionalUser = None,
+    admin: RequireAdmin,
 ) -> HTMLResponse:
     """Preview executive monthly intelligence summary in HTML (F9)."""
-    service = ReportService(db)
+    service = ReportService(db, tenant_id=admin.tenant_id)
     html_text = await service.generate_html()
     return HTMLResponse(content=html_text)
 
@@ -482,10 +585,10 @@ async def preview_html_report(
 @router.get("/reports/pdf")
 async def export_pdf_report(
     db: DbSession,
-    user: OptionalUser = None,
+    admin: RequireAdmin,
 ) -> Response:
     """Download executive monthly PDF report generated via ReportLab (F9)."""
-    service = ReportService(db)
+    service = ReportService(db, tenant_id=admin.tenant_id)
     pdf_bytes = await service.generate_pdf()
     return Response(
         content=pdf_bytes,

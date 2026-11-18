@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from typing import AsyncGenerator
+from uuid import UUID
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -24,7 +26,38 @@ from app.core.config import get_settings  # noqa: E402
 get_settings.cache_clear()
 
 from app.core.database import Base, get_db, reset_engine  # noqa: E402
+from app.services.supabase_auth import InvalidSupabaseToken, SupabaseIdentity  # noqa: E402
 reset_engine()
+
+
+async def _test_verify_supabase_access_token(access_token: str, _settings) -> SupabaseIdentity:
+    """Provide deterministic verified identities without network access in API tests."""
+    identities = {
+        "test-admin-token": SupabaseIdentity(
+            id=UUID("00000000-0000-4000-8000-000000000001"),
+            email="admin@test.city",
+            email_confirmed_at=datetime.now(timezone.utc),
+        ),
+        "test-citizen-token": SupabaseIdentity(
+            id=UUID("00000000-0000-4000-8000-000000000002"),
+            email="citizen@test.city",
+            email_confirmed_at=datetime.now(timezone.utc),
+            user_metadata={"full_name": "Test Citizen"},
+        ),
+        "test-second-citizen-token": SupabaseIdentity(
+            id=UUID("00000000-0000-4000-8000-000000000004"),
+            email="second-citizen@test.city",
+            email_confirmed_at=datetime.now(timezone.utc),
+            user_metadata={"full_name": "Second Test Citizen"},
+        ),
+        "test-unconfirmed-token": SupabaseIdentity(
+            id=UUID("00000000-0000-4000-8000-000000000003"),
+            email="unconfirmed@test.city",
+        ),
+    }
+    if access_token == "invalid-token" or access_token not in identities:
+        raise InvalidSupabaseToken("invalid test token")
+    return identities[access_token]
 
 
 @pytest_asyncio.fixture
@@ -61,6 +94,7 @@ async def db(test_db_engine: AsyncEngine) -> AsyncGenerator[AsyncSession, None]:
 async def client(test_db_engine: AsyncEngine) -> AsyncGenerator[AsyncClient, None]:
     """Provide an async HTTP test client using the shared test engine."""
     from app.main import app
+    import app.api.dependencies as auth_dependencies
 
     factory = async_sessionmaker(test_db_engine, class_=AsyncSession, expire_on_commit=False)
 
@@ -74,12 +108,15 @@ async def client(test_db_engine: AsyncEngine) -> AsyncGenerator[AsyncClient, Non
                 raise
 
     app.dependency_overrides[get_db] = _test_get_db
+    original_verifier = auth_dependencies.verify_supabase_access_token
+    auth_dependencies.verify_supabase_access_token = _test_verify_supabase_access_token
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
 
     app.dependency_overrides.clear()
+    auth_dependencies.verify_supabase_access_token = original_verifier
 
 
 @pytest_asyncio.fixture
@@ -116,16 +153,17 @@ async def seed_admin(db: AsyncSession, seed_tenant):
 
 @pytest_asyncio.fixture
 async def admin_token(seed_admin) -> str:
-    """Get an access token for the admin user."""
-    from app.services.auth_service import AuthService
-    from unittest.mock import MagicMock
-
-    service = AuthService(MagicMock())
-    tokens = service.create_tokens(seed_admin)
-    return tokens["access_token"]
+    """Return a deterministic token handled by the Supabase test verifier."""
+    return "test-admin-token"
 
 
 @pytest_asyncio.fixture
 async def auth_headers(admin_token: str) -> dict[str, str]:
     """Authorization headers with admin token."""
     return {"Authorization": f"Bearer {admin_token}"}
+
+
+@pytest_asyncio.fixture
+async def citizen_headers() -> dict[str, str]:
+    """Authorization headers with a deterministic citizen token."""
+    return {"Authorization": "Bearer test-citizen-token"}

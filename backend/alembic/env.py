@@ -6,13 +6,11 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
-from sqlalchemy.ext.asyncio import async_engine_from_config
 
 # Import all models so metadata is populated
 import app.models  # noqa: F401
 from app.core.config import get_settings
-from app.core.database import Base
+from app.core.database import Base, get_engine
 
 # Alembic Config object
 config = context.config
@@ -24,9 +22,9 @@ if config.config_file_name is not None:
 # Set the target metadata for autogenerate
 target_metadata = Base.metadata
 
-# Override URL from settings
+# Use the same normalized URL and verified SSL configuration as the application.
 settings = get_settings()
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:
@@ -58,11 +56,7 @@ def do_run_migrations(connection):
 
 async def run_async_migrations() -> None:
     """Run migrations using an async engine."""
-    connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    connectable = get_engine()
 
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

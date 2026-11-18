@@ -106,8 +106,16 @@ async def test_upvote_complaint(client: AsyncClient, seed_tenant):
 
 
 @pytest.mark.asyncio
-async def test_citizen_verify_and_reopen_flow(client: AsyncClient, seed_tenant, auth_headers):
+async def test_citizen_verify_and_reopen_flow(
+    client: AsyncClient,
+    seed_tenant,
+    auth_headers: dict[str, str],
+    citizen_headers: dict[str, str],
+):
     """Citizen verifies resolved complaint with rating or reopens it."""
+    profile_resp = await client.get("/api/v1/auth/me", headers=citizen_headers)
+    assert profile_resp.status_code == 200
+
     # 1. Create complaint
     create_resp = await client.post(
         "/api/v1/complaints",
@@ -116,9 +124,10 @@ async def test_citizen_verify_and_reopen_flow(client: AsyncClient, seed_tenant, 
             "category": "water_leakage",
             "latitude": 30.315,
             "longitude": 78.030,
-            "is_anonymous": True,
         },
+        headers=citizen_headers,
     )
+    assert create_resp.status_code == 201
     cid = create_resp.json()["id"]
 
     # 2. Officer marks resolved
@@ -132,6 +141,7 @@ async def test_citizen_verify_and_reopen_flow(client: AsyncClient, seed_tenant, 
     verify_resp = await client.post(
         f"/api/v1/complaints/{cid}/verify",
         json={"rating": 5, "feedback": "Excellent repair work, completely fixed!"},
+        headers=citizen_headers,
     )
     assert verify_resp.status_code == 200
     detail = verify_resp.json()
@@ -142,7 +152,40 @@ async def test_citizen_verify_and_reopen_flow(client: AsyncClient, seed_tenant, 
     reopen_resp = await client.post(
         f"/api/v1/complaints/{cid}/verify",
         json={"rating": 1, "feedback": "Leaking again this morning", "reopen": True},
+        headers=citizen_headers,
     )
     assert reopen_resp.status_code == 200
     reopen_detail = reopen_resp.json()
     assert reopen_detail["status"] == "reopened"
+
+
+@pytest.mark.asyncio
+async def test_citizen_cannot_verify_another_citizens_complaint(
+    client: AsyncClient,
+    citizen_headers: dict[str, str],
+    seed_tenant,
+):
+    """Verification requires the authenticated citizen to own the complaint."""
+    second_citizen_headers = {"Authorization": "Bearer test-second-citizen-token"}
+    await client.get("/api/v1/auth/me", headers=citizen_headers)
+    await client.get("/api/v1/auth/me", headers=second_citizen_headers)
+    create_resp = await client.post(
+        "/api/v1/complaints",
+        headers=second_citizen_headers,
+        json={
+            "title": "Blocked drainage near the community hall",
+            "category": "waterlogging_drain_blockage",
+            "latitude": 30.315,
+            "longitude": 78.030,
+        },
+    )
+    assert create_resp.status_code == 201, create_resp.text
+    complaint_id = create_resp.json()["id"]
+
+    resp = await client.post(
+        f"/api/v1/complaints/{complaint_id}/verify",
+        headers=citizen_headers,
+        json={"rating": 4, "feedback": "Looks good"},
+    )
+
+    assert resp.status_code == 403

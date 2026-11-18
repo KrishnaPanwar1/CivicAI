@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { useState, useEffect } from 'react';
+import { signOut } from '../../services/auth';
+import toast from 'react-hot-toast';
 
 export default function Navbar() {
   const { i18n } = useTranslation();
@@ -156,7 +158,14 @@ export default function Navbar() {
                 </div>
               </Link>
               <button
-                onClick={logout}
+                onClick={async () => {
+                  try {
+                    await signOut();
+                    logout();
+                  } catch (err: unknown) {
+                    toast.error(err instanceof Error ? err.message : 'Sign out failed');
+                  }
+                }}
                 title="Log out"
                 className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
               >

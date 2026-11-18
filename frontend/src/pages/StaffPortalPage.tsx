@@ -2,16 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Shield,
-  Briefcase,
-  Wrench,
   Lock,
   LogOut,
-  ArrowRight,
   Eye,
   EyeOff,
   UserCheck,
 } from 'lucide-react';
-import api from '../services/api';
+import { signInWithPassword, signOut } from '../services/auth';
 import { useAuthStore } from '../stores/authStore';
 import toast from 'react-hot-toast';
 
@@ -28,49 +25,25 @@ export default function StaffPortalPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  // 1-Click Role Login Handlers
-  const handleRoleLogin = async (roleEmail: string, roleName: string) => {
-    setIsLoading(true);
-    try {
-      const { data } = await api.post('/auth/login', {
-        email: roleEmail,
-        password: 'password123',
-      });
-      const { data: userProfile } = await api.get('/auth/me', {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-      login(userProfile, data.access_token, data.refresh_token);
-      toast.success(`Authenticated as ${roleName} (${userProfile.role.toUpperCase()})`);
-    } catch {
-      toast.error(`Authentication as ${roleName} failed`);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleCustomLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput || !passwordInput) return;
     setIsLoading(true);
     try {
-      const { data } = await api.post('/auth/login', {
-        email: emailInput,
-        password: passwordInput,
-      });
-      const { data: userProfile } = await api.get('/auth/me', {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
+      const userProfile = await signInWithPassword(emailInput, passwordInput);
 
       if (userProfile.role === 'citizen') {
         toast.error('This portal is restricted to municipal staff (Admin, Officer, Worker). Redirecting to Citizen Portal...');
+        await signOut();
+        logout();
         navigate('/citizen');
         return;
       }
 
-      login(userProfile, data.access_token, data.refresh_token);
+      login(userProfile);
       toast.success(`Welcome ${userProfile.full_name}! Role: ${userProfile.role.toUpperCase()}`);
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Invalid staff credentials');
+      toast.error(err.message || 'Invalid staff credentials');
     } finally {
       setIsLoading(false);
     }
@@ -138,106 +111,14 @@ export default function StaffPortalPage() {
               )}
             </div>
 
-            {/* ── 3 DISTINCT ROLE LOGIN OPTIONS ── */}
-            <div className="space-y-3 pt-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block text-center font-mono">
-                Select Department Role:
-              </span>
-
-              {/* Option 1: Admin Login */}
-              <button
-                type="button"
-                onClick={() => handleRoleLogin('admin@civicai.gov.in', 'City Administrator')}
-                disabled={isLoading}
-                className="w-full p-4 rounded-2xl bg-[#0F2038] hover:bg-[#152B4D] border border-amber-500/30 hover:border-amber-400 transition flex items-center justify-between text-left group shadow-sm"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center border border-amber-500/25">
-                    <Shield className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="font-heading font-bold text-sm text-white flex items-center gap-2">
-                      City Administrator
-                      <span className="text-[9px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded font-mono font-bold uppercase">
-                        Full Command
-                      </span>
-                    </div>
-                    <div className="text-xs text-gray-400 font-mono mt-0.5">
-                      admin@civicai.gov.in
-                    </div>
-                  </div>
-                </div>
-                <div className="w-8 h-8 rounded-lg bg-white/5 text-gray-400 group-hover:text-white group-hover:bg-amber-500/20 flex items-center justify-center transition">
-                  <ArrowRight className="w-4 h-4" />
-                </div>
-              </button>
-
-              {/* Option 2: Officer Login */}
-              <button
-                type="button"
-                onClick={() => handleRoleLogin('officer@civicai.gov.in', 'Nodal Officer')}
-                disabled={isLoading}
-                className="w-full p-4 rounded-2xl bg-[#0F2038] hover:bg-[#152B4D] border border-blue-500/30 hover:border-blue-400 transition flex items-center justify-between text-left group shadow-sm"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center border border-blue-500/25">
-                    <Briefcase className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="font-heading font-bold text-sm text-white flex items-center gap-2">
-                      Department Nodal Officer
-                      <span className="text-[9px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded font-mono font-bold uppercase">
-                        Triage & Kanban
-                      </span>
-                    </div>
-                    <div className="text-xs text-gray-400 font-mono mt-0.5">
-                      officer@civicai.gov.in
-                    </div>
-                  </div>
-                </div>
-                <div className="w-8 h-8 rounded-lg bg-white/5 text-gray-400 group-hover:text-white group-hover:bg-blue-500/20 flex items-center justify-center transition">
-                  <ArrowRight className="w-4 h-4" />
-                </div>
-              </button>
-
-              {/* Option 3: Field Worker Login */}
-              <button
-                type="button"
-                onClick={() => handleRoleLogin('worker@civicai.gov.in', 'Field Operative')}
-                disabled={isLoading}
-                className="w-full p-4 rounded-2xl bg-[#0F2038] hover:bg-[#152B4D] border border-emerald-500/30 hover:border-emerald-400 transition flex items-center justify-between text-left group shadow-sm"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center border border-emerald-500/25">
-                    <Wrench className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="font-heading font-bold text-sm text-white flex items-center gap-2">
-                      Field Operative / Worker
-                      <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-mono font-bold uppercase">
-                        Mobile Tasks
-                      </span>
-                    </div>
-                    <div className="text-xs text-gray-400 font-mono mt-0.5">
-                      worker@civicai.gov.in
-                    </div>
-                  </div>
-                </div>
-                <div className="w-8 h-8 rounded-lg bg-white/5 text-gray-400 group-hover:text-white group-hover:bg-emerald-500/20 flex items-center justify-center transition">
-                  <ArrowRight className="w-4 h-4" />
-                </div>
-              </button>
-            </div>
-
-            {/* Manual Email/Password Form */}
-            <div className="pt-4 border-t border-navy-400/40">
+            <div className="pt-2">
               <form onSubmit={handleCustomLogin} className="space-y-3">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block font-mono">
-                  Or Sign In with Official Email:
+                  Sign in with your staff account:
                 </span>
                 <input
                   type="email"
-                  placeholder="name@civicai.gov.in"
+                  placeholder="Work email"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#070D18] border border-navy-400 text-xs text-white placeholder-gray-500 outline-none focus:border-amber-400"
@@ -268,11 +149,6 @@ export default function StaffPortalPage() {
               </form>
             </div>
 
-            <div className="text-center pt-2">
-              <span className="text-[11px] text-gray-500 block">
-                Default demonstration password for all roles: <code className="text-amber-400">password123</code>
-              </span>
-            </div>
           </div>
         </div>
 
@@ -324,37 +200,6 @@ export default function StaffPortalPage() {
               </span>
             </div>
 
-            {/* Quick Switch Role Buttons (Easy evaluation!) */}
-            <div className="flex items-center gap-1 bg-black/30 p-1 rounded-xl border border-white/10">
-              <button
-                onClick={() => handleRoleLogin('admin@civicai.gov.in', 'City Admin')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition ${
-                  user.role === 'admin' ? 'bg-amber-500 text-black' : 'text-gray-300 hover:text-white'
-                }`}
-                title="Switch to Admin Interface"
-              >
-                Admin
-              </button>
-              <button
-                onClick={() => handleRoleLogin('officer@civicai.gov.in', 'Nodal Officer')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition ${
-                  user.role === 'officer' ? 'bg-blue-500 text-white' : 'text-gray-300 hover:text-white'
-                }`}
-                title="Switch to Officer Interface"
-              >
-                Officer
-              </button>
-              <button
-                onClick={() => handleRoleLogin('worker@civicai.gov.in', 'Field Worker')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition ${
-                  user.role === 'field_worker' ? 'bg-emerald-500 text-white' : 'text-gray-300 hover:text-white'
-                }`}
-                title="Switch to Worker Interface"
-              >
-                Worker
-              </button>
-            </div>
-
             <Link
               to="/"
               className="px-2.5 py-1.5 rounded-xl border border-white/20 text-gray-300 hover:text-white hover:bg-white/10 text-xs font-bold transition"
@@ -363,7 +208,14 @@ export default function StaffPortalPage() {
             </Link>
 
             <button
-              onClick={logout}
+              onClick={async () => {
+                try {
+                  await signOut();
+                  logout();
+                } catch (err: unknown) {
+                  toast.error(err instanceof Error ? err.message : 'Sign out failed');
+                }
+              }}
               className="p-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white transition"
               title="Sign Out"
             >

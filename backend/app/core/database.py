@@ -39,14 +39,30 @@ def get_engine() -> AsyncEngine:
         url = settings.database_url
 
         connect_args = {}
+        engine_kwargs = {"pool_pre_ping": True}
+
         if settings.is_sqlite:
             connect_args["check_same_thread"] = False
+        else:
+            import ssl
+
+            connect_args.update({
+                "ssl": ssl.create_default_context(),
+                "timeout": 10,
+                "command_timeout": 30,
+            })
+            engine_kwargs.update({
+                "pool_size": 5,
+                "max_overflow": 5,
+                "pool_timeout": 10,
+                "pool_recycle": 1800,
+            })
 
         _engine = create_async_engine(
             url,
             echo=settings.debug,
             connect_args=connect_args,
-            pool_pre_ping=True,
+            **engine_kwargs,
         )
 
         # SQLite-specific: enable foreign keys and WAL mode

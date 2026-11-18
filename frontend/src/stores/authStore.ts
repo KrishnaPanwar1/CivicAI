@@ -19,7 +19,7 @@ interface AuthState {
   isLoading: boolean;
 
   setUser: (user: User) => void;
-  login: (user: User, accessToken: string, refreshToken: string) => void;
+  login: (user: User) => void;
   logout: () => void;
   setLoading: (loading: boolean) => void;
 }
@@ -31,17 +31,9 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setUser: (user) => set({ user, isAuthenticated: true, isLoading: false }),
 
-  login: (user, accessToken, refreshToken) => {
-    localStorage.setItem('access_token', accessToken);
-    localStorage.setItem('refresh_token', refreshToken);
-    set({ user, isAuthenticated: true, isLoading: false });
-  },
+  login: (user) => set({ user, isAuthenticated: true, isLoading: false }),
 
-  logout: () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    set({ user: null, isAuthenticated: false, isLoading: false });
-  },
+  logout: () => set({ user: null, isAuthenticated: false, isLoading: false }),
 
   setLoading: (loading) => set({ isLoading: loading }),
 }));

@@ -26,5 +26,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Downgrade database schema."""
-    Base.metadata.drop_all(bind=op.get_bind())
+    """Prevent destructive rollback of application tables and records."""
+    raise RuntimeError("The initial schema migration is intentionally irreversible")

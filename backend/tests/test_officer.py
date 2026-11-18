@@ -106,7 +106,7 @@ async def test_status_update_resolved_with_after_photo(
     assert resp.json()["status"] == "resolved"
 
     # Verify detail shows the after photo
-    detail_resp = await client.get(f"/api/v1/complaints/{cid}")
+    detail_resp = await client.get(f"/api/v1/complaints/{cid}", headers=auth_headers)
     detail = detail_resp.json()
     assert detail["status"] == "resolved"
     assert detail["resolved_at"] is not None
@@ -135,7 +135,7 @@ async def test_correct_ai_category_loop(
     assert resp.json()["corrected_value"] == "damaged_footpath"
 
     # Confirm complaint category changed
-    detail = (await client.get(f"/api/v1/complaints/{cid}")).json()
+    detail = (await client.get(f"/api/v1/complaints/{cid}", headers=auth_headers)).json()
     assert detail["category"] == "damaged_footpath"
 
 

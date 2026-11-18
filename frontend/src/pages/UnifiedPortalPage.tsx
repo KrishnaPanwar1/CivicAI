@@ -33,10 +33,6 @@ import {
   Eye,
   Kanban,
   FileText,
-  UserCheck,
-  Shield,
-  Briefcase,
-  Wrench,
   Camera,
   ArrowRight,
   LogOut,
@@ -44,6 +40,7 @@ import {
 import Navbar from '../components/layout/Navbar';
 import BeforeAfterSlider from '../components/complaint/BeforeAfterSlider';
 import api, { getApiUrl, getMediaUrl } from '../services/api';
+import { signOut } from '../services/auth';
 import { useAuthStore } from '../stores/authStore';
 import toast from 'react-hot-toast';
 
@@ -56,7 +53,7 @@ function MapRecenter({ center }: { center: [number, number] }) {
 }
 
 export default function UnifiedPortalPage() {
-  const { user, isAuthenticated, login, logout } = useAuthStore();
+  const { user, isAuthenticated, logout } = useAuthStore();
   const [activeTab, setActiveTab] = useState<'command' | 'transparency' | 'officer' | 'reports'>('command');
 
   // Shared Data
@@ -81,23 +78,6 @@ export default function UnifiedPortalPage() {
   const [reassignUserId, setReassignUserId] = useState('');
   const [reassignReason, setReassignReason] = useState('');
   const [officerUsers, setOfficerUsers] = useState<any[]>([]);
-
-  // 1-Click Fast Switch / Login
-  const handleQuickLogin = async (email: string) => {
-    try {
-      const { data } = await api.post('/auth/login', {
-        email,
-        password: 'password123',
-      });
-      const { data: userProfile } = await api.get('/auth/me', {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-      login(userProfile, data.access_token, data.refresh_token);
-      toast.success(`Logged in as ${userProfile.full_name} (${userProfile.role.toUpperCase()})`);
-    } catch {
-      toast.error('Quick login failed');
-    }
-  };
 
   const fetchData = async () => {
     try {
@@ -240,7 +220,7 @@ export default function UnifiedPortalPage() {
             </div>
           </div>
 
-          {/* Quick 1-Click Login Personas (No separate page needed!) */}
+          {/* Session status */}
           <div className="flex items-center gap-2 flex-wrap">
             {isAuthenticated ? (
               <div className="flex items-center gap-2 bg-gray-50 dark:bg-navy-300 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-navy-200">
@@ -252,7 +232,14 @@ export default function UnifiedPortalPage() {
                   {user?.role}
                 </span>
                 <button
-                  onClick={logout}
+                  onClick={async () => {
+                    try {
+                      await signOut();
+                      logout();
+                    } catch (err: unknown) {
+                      toast.error(err instanceof Error ? err.message : 'Sign out failed');
+                    }
+                  }}
                   className="text-gray-400 hover:text-rose-500 pl-1"
                   title="Log out"
                 >
@@ -260,42 +247,13 @@ export default function UnifiedPortalPage() {
                 </button>
               </div>
             ) : (
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:inline">
-                1-Click Persona:
-              </span>
+              <Link
+                to="/municipal-console"
+                className="text-xs font-bold text-saffron hover:underline"
+              >
+                Staff sign in
+              </Link>
             )}
-
-            <button
-              onClick={() => handleQuickLogin('admin@civicai.gov.in')}
-              className="px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-navy-300 hover:bg-saffron hover:text-white text-navy dark:text-gray-200 text-xs font-bold transition flex items-center gap-1 shadow-sm"
-              title="Login as City Admin"
-            >
-              <Shield className="w-3.5 h-3.5 text-saffron hover:text-white" /> Admin
-            </button>
-
-            <button
-              onClick={() => handleQuickLogin('officer@civicai.gov.in')}
-              className="px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-navy-300 hover:bg-saffron hover:text-white text-navy dark:text-gray-200 text-xs font-bold transition flex items-center gap-1 shadow-sm"
-              title="Login as Nodal Officer"
-            >
-              <Briefcase className="w-3.5 h-3.5 text-blue-500 hover:text-white" /> Officer
-            </button>
-
-            <button
-              onClick={() => handleQuickLogin('worker@civicai.gov.in')}
-              className="px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-navy-300 hover:bg-saffron hover:text-white text-navy dark:text-gray-200 text-xs font-bold transition flex items-center gap-1 shadow-sm"
-              title="Login as Field Worker"
-            >
-              <Wrench className="w-3.5 h-3.5 text-emerald-500 hover:text-white" /> Worker
-            </button>
-
-            <button
-              onClick={() => handleQuickLogin('citizen@civicai.gov.in')}
-              className="px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-navy-300 hover:bg-saffron hover:text-white text-navy dark:text-gray-200 text-xs font-bold transition flex items-center gap-1 shadow-sm"
-              title="Login as Citizen"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-amber-500 hover:text-white" /> Citizen
-            </button>
           </div>
         </div>
 

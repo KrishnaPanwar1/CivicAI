@@ -20,12 +20,15 @@ async def test_admin_analytics_and_daily_brief(client: AsyncClient, admin_token:
     assert "department_breakdown" in data
 
     # 2. Daily Brief
-    brief_resp = await client.get("/api/v1/admin/daily-brief")
+    brief_resp = await client.get(
+        "/api/v1/admin/daily-brief",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
     assert brief_resp.status_code == 200
     brief_data = brief_resp.json()
     assert "summary" in brief_data
     assert "action_items" in brief_data
-    assert brief_data["city"] == "Dehradun"
+    assert brief_data["city"] == "Test City"
 
     # 3. Geo Layers
     geo_resp = await client.get("/api/v1/admin/geo-layers")
@@ -37,15 +40,16 @@ async def test_admin_analytics_and_daily_brief(client: AsyncClient, admin_token:
     assert geo_data["complaints"]["type"] == "FeatureCollection"
 
     # 4. Reports (CSV, HTML, PDF)
-    csv_resp = await client.get("/api/v1/admin/reports/csv")
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    csv_resp = await client.get("/api/v1/admin/reports/csv", headers=admin_headers)
     assert csv_resp.status_code == 200
     assert "Tracking ID" in csv_resp.text
 
-    html_resp = await client.get("/api/v1/admin/reports/html")
+    html_resp = await client.get("/api/v1/admin/reports/html", headers=admin_headers)
     assert html_resp.status_code == 200
     assert "Executive Civic Intelligence" in html_resp.text
 
-    pdf_resp = await client.get("/api/v1/admin/reports/pdf")
+    pdf_resp = await client.get("/api/v1/admin/reports/pdf", headers=admin_headers)
     assert pdf_resp.status_code == 200
     assert pdf_resp.headers["content-type"] == "application/pdf"
     assert len(pdf_resp.content) > 1000  # valid PDF binary

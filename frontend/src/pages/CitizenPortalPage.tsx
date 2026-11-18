@@ -12,7 +12,6 @@ import {
   User,
   LogOut,
   ThumbsUp,
-  LogIn,
   Star,
   RefreshCw,
   Search,
@@ -23,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import api from '../services/api';
+import { signInWithGoogle, signInWithPassword, signOut, signUpWithPassword } from '../services/auth';
 import { useAuthStore } from '../stores/authStore';
 import toast from 'react-hot-toast';
 
@@ -66,11 +66,6 @@ export default function CitizenPortalPage() {
   const [nameInput, setNameInput] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
 
-  // Google OAuth Modal State
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [customGoogleEmail, setCustomGoogleEmail] = useState('');
-  const [customGoogleName, setCustomGoogleName] = useState('');
-
   // Resolution Verification Modal State
   const [verifyModalTicket, setVerifyModalTicket] = useState<any | null>(null);
   const [verifyRating, setVerifyRating] = useState(5);
@@ -80,31 +75,17 @@ export default function CitizenPortalPage() {
   // Upvoted community ticket IDs
   const [upvotedIds, setUpvotedIds] = useState<Set<number>>(new Set());
 
-  // 1. Google OAuth Flow
-  const handleGoogleSignIn = async (googleEmail: string, googleName: string, avatarUrl?: string) => {
+  const handleGoogleOAuth = async () => {
     setIsLoading(true);
     try {
-      const { data } = await api.post('/auth/google', {
-        email: googleEmail,
-        full_name: googleName,
-        avatar_url: avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(googleName)}`,
-      });
-
-      const { data: userProfile } = await api.get('/auth/me', {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-
-      login(userProfile, data.access_token, data.refresh_token);
-      setShowGoogleModal(false);
-      toast.success(`Google Sign-In successful! Welcome, ${userProfile.full_name} (+50 Civic Points awarded)!`);
-    } catch {
-      toast.error('Google Sign-In failed. Please try again.');
-    } finally {
+      await signInWithGoogle();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Google Sign-In failed');
       setIsLoading(false);
     }
   };
 
-  // 2. Standard Email/Password Login
+  // Standard Email/Password Login
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput || !passwordInput) {
@@ -113,23 +94,17 @@ export default function CitizenPortalPage() {
     }
     setIsLoading(true);
     try {
-      const { data } = await api.post('/auth/login', {
-        email: emailInput,
-        password: passwordInput,
-      });
-      const { data: userProfile } = await api.get('/auth/me', {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-      login(userProfile, data.access_token, data.refresh_token);
+      const userProfile = await signInWithPassword(emailInput, passwordInput);
+      login(userProfile);
       toast.success(`Welcome back, ${userProfile.full_name}!`);
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Invalid email or password');
+      toast.error(err.message || 'Invalid email or password');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // 3. Citizen Registration
+  // Citizen Registration
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput || !passwordInput || !nameInput) {
@@ -138,39 +113,16 @@ export default function CitizenPortalPage() {
     }
     setIsLoading(true);
     try {
-      const { data } = await api.post('/auth/register', {
-        email: emailInput,
-        password: passwordInput,
-        full_name: nameInput,
-        phone: phoneInput || undefined,
-      });
-      const { data: userProfile } = await api.get('/auth/me', {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-      login(userProfile, data.access_token, data.refresh_token);
+      const userProfile = await signUpWithPassword(emailInput, passwordInput, nameInput, phoneInput || undefined);
+      if (!userProfile) {
+        toast.success('Account created. Check your email to confirm it before signing in.');
+        setAuthMode('signin');
+        return;
+      }
+      login(userProfile);
       toast.success(`Account created successfully! Welcome ${userProfile.full_name}!`);
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Registration failed');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // 4. Quick Demo Login (Pooja Verma)
-  const handleQuickCitizenDemo = async () => {
-    setIsLoading(true);
-    try {
-      const { data } = await api.post('/auth/login', {
-        email: 'citizen@civicai.gov.in',
-        password: 'password123',
-      });
-      const { data: userProfile } = await api.get('/auth/me', {
-        headers: { Authorization: `Bearer ${data.access_token}` },
-      });
-      login(userProfile, data.access_token, data.refresh_token);
-      toast.success('Authenticated as Pooja Verma (Citizen Account)');
-    } catch {
-      toast.error('Demo citizen login failed');
+      toast.error(err.message || 'Registration failed');
     } finally {
       setIsLoading(false);
     }
@@ -298,21 +250,12 @@ export default function CitizenPortalPage() {
             <div className="space-y-3">
               <button
                 type="button"
-                onClick={() => setShowGoogleModal(true)}
+                onClick={handleGoogleOAuth}
                 disabled={isLoading}
                 className="w-full py-3.5 px-4 rounded-2xl bg-white dark:bg-navy-300 hover:bg-gray-50 dark:hover:bg-navy-200 text-gray-800 dark:text-white font-bold text-sm border-2 border-gray-200 dark:border-navy-200 shadow-sm transition flex items-center justify-center gap-3 group"
               >
                 <GoogleIcon className="w-5 h-5 flex-shrink-0" />
                 <span>Continue with Google</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleQuickCitizenDemo}
-                disabled={isLoading}
-                className="w-full py-3 px-4 rounded-2xl bg-saffron hover:bg-saffron-500 text-white font-bold text-xs shadow-md shadow-saffron/20 transition flex items-center justify-center gap-2"
-              >
-                <LogIn className="w-4 h-4" /> 1-Click Citizen Login (Pooja Verma)
               </button>
             </div>
 
@@ -467,129 +410,6 @@ export default function CitizenPortalPage() {
           </div>
         </div>
 
-        {/* ── GOOGLE AUTH MODAL ── */}
-        {showGoogleModal && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-navy">
-              <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-                <div className="flex items-center gap-2">
-                  <GoogleIcon className="w-5 h-5" />
-                  <span className="font-heading font-bold text-sm text-gray-700">
-                    Sign in with Google
-                  </span>
-                </div>
-                <button
-                  onClick={() => setShowGoogleModal(false)}
-                  className="p-1 rounded-lg text-gray-400 hover:text-gray-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <p className="text-xs text-gray-600">
-                Choose an account to continue to <strong>CivicAI Dehradun</strong>:
-              </p>
-
-              {/* Preset Google Accounts */}
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleGoogleSignIn(
-                      'rohit.sharma@gmail.com',
-                      'Rohit Sharma',
-                      'https://api.dicebear.com/7.x/avataaars/svg?seed=Rohit'
-                    )
-                  }
-                  className="w-full p-2.5 rounded-xl hover:bg-blue-50 border border-gray-200 hover:border-blue-300 transition flex items-center gap-3 text-left"
-                >
-                  <img
-                    src="https://api.dicebear.com/7.x/avataaars/svg?seed=Rohit"
-                    alt="Rohit"
-                    className="w-9 h-9 rounded-full bg-blue-100 p-0.5 border"
-                  />
-                  <div>
-                    <div className="font-bold text-xs text-gray-900">Rohit Sharma</div>
-                    <div className="text-[11px] text-gray-500 font-mono">rohit.sharma@gmail.com</div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleGoogleSignIn(
-                      'ananya.sen@gmail.com',
-                      'Ananya Sen',
-                      'https://api.dicebear.com/7.x/avataaars/svg?seed=Ananya'
-                    )
-                  }
-                  className="w-full p-2.5 rounded-xl hover:bg-blue-50 border border-gray-200 hover:border-blue-300 transition flex items-center gap-3 text-left"
-                >
-                  <img
-                    src="https://api.dicebear.com/7.x/avataaars/svg?seed=Ananya"
-                    alt="Ananya"
-                    className="w-9 h-9 rounded-full bg-purple-100 p-0.5 border"
-                  />
-                  <div>
-                    <div className="font-bold text-xs text-gray-900">Ananya Sen</div>
-                    <div className="text-[11px] text-gray-500 font-mono">ananya.sen@gmail.com</div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleGoogleSignIn(
-                      'amit.verma@gmail.com',
-                      'Amit Verma',
-                      'https://api.dicebear.com/7.x/avataaars/svg?seed=Amit'
-                    )
-                  }
-                  className="w-full p-2.5 rounded-xl hover:bg-blue-50 border border-gray-200 hover:border-blue-300 transition flex items-center gap-3 text-left"
-                >
-                  <img
-                    src="https://api.dicebear.com/7.x/avataaars/svg?seed=Amit"
-                    alt="Amit"
-                    className="w-9 h-9 rounded-full bg-emerald-100 p-0.5 border"
-                  />
-                  <div>
-                    <div className="font-bold text-xs text-gray-900">Amit Verma</div>
-                    <div className="text-[11px] text-gray-500 font-mono">amit.verma@gmail.com</div>
-                  </div>
-                </button>
-              </div>
-
-              {/* Or enter custom Google Account */}
-              <div className="pt-2 border-t border-gray-100 space-y-2">
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block">
-                  Or enter your Google details:
-                </span>
-                <input
-                  type="text"
-                  placeholder="Your Full Name"
-                  value={customGoogleName}
-                  onChange={(e) => setCustomGoogleName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-200 text-xs outline-none focus:border-blue-500"
-                />
-                <input
-                  type="email"
-                  placeholder="name@gmail.com"
-                  value={customGoogleEmail}
-                  onChange={(e) => setCustomGoogleEmail(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-200 text-xs outline-none focus:border-blue-500"
-                />
-                <button
-                  type="button"
-                  disabled={!customGoogleEmail || !customGoogleName || isLoading}
-                  onClick={() => handleGoogleSignIn(customGoogleEmail, customGoogleName)}
-                  className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs transition"
-                >
-                  Sign in with this Google Account
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     );
   }
@@ -637,7 +457,14 @@ export default function CitizenPortalPage() {
               <Plus className="w-4 h-4" /> Report New Problem
             </Link>
             <button
-              onClick={logout}
+              onClick={async () => {
+                try {
+                  await signOut();
+                  logout();
+                } catch (err: unknown) {
+                  toast.error(err instanceof Error ? err.message : 'Sign out failed');
+                }
+              }}
               className="p-2.5 rounded-xl border border-gray-200 dark:border-navy-300 text-gray-400 hover:text-rose-500 hover:bg-rose-50 transition"
               title="Sign Out"
             >

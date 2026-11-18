@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
-from app.api.dependencies import DbSession, OptionalUser
+from app.api.dependencies import DbSession, OptionalUser, RequireAuthenticated, RequireFieldWorker
+from app.models.enums import UserRole
+from app.models.tenant import Tenant
 from app.schemas.complaint import (
     ComplaintCreate,
     ComplaintDetailResponse,
@@ -73,10 +76,35 @@ async def list_complaints(
     citizen_id: int | None = Query(default=None),
     assigned_to_id: int | None = Query(default=None),
     search: str | None = Query(default=None),
+    user: OptionalUser = None,
 ) -> ComplaintListResponse:
     """List complaints with pagination and rich filters."""
+    if user is None:
+        if citizen_id is not None or assigned_to_id is not None:
+            raise HTTPException(
+                status_code=401,
+                detail="Authentication is required for private complaint filters",
+            )
+        tenant_result = await db.execute(
+            select(Tenant.id)
+            .where(Tenant.is_active.is_(True))
+            .order_by(Tenant.id)
+            .limit(1)
+        )
+        tenant_id = tenant_result.scalar_one_or_none() or 0
+    else:
+        tenant_id = user.tenant_id
+        if user.role == UserRole.CITIZEN:
+            if citizen_id is not None and citizen_id != user.id:
+                raise HTTPException(status_code=403, detail="You may only filter by your own profile")
+            if assigned_to_id is not None:
+                raise HTTPException(status_code=403, detail="Assigned-complaint filters are for staff")
+        elif user.role == UserRole.FIELD_WORKER:
+            assigned_to_id = user.id
+
     service = ComplaintService(db)
     res = await service.list_complaints(
+        tenant_id=tenant_id,
         page=page,
         page_size=page_size,
         status=status,
@@ -88,8 +116,23 @@ async def list_complaints(
         assigned_to_id=assigned_to_id,
         search=search,
     )
+    items = []
+    for item in res["items"]:
+        response_item = ComplaintResponse.model_validate(item)
+        if user is None or (
+            user.role == UserRole.CITIZEN and item.citizen_id != user.id
+        ):
+            response_item = response_item.model_copy(
+                update={
+                    "latitude": round(response_item.latitude, 3),
+                    "longitude": round(response_item.longitude, 3),
+                    "address": None,
+                }
+            )
+        items.append(response_item)
+
     return ComplaintListResponse(
-        items=[ComplaintResponse.model_validate(item) for item in res["items"]],
+        items=items,
         total=res["total"],
         page=res["page"],
         page_size=res["page_size"],
@@ -118,12 +161,20 @@ async def track_complaint(tracking_id: str, db: DbSession) -> ComplaintDetailRes
         detail.assigned_to_name = complaint.assignee.full_name
     if complaint.citizen and not complaint.is_anonymous:
         detail.citizen_name = complaint.citizen.full_name
+    detail.citizen_id = None
+    detail.citizen_name = None
+    detail.citizen_feedback = None
+    detail.events = [event for event in detail.events if event.is_public]
     return detail
 
 
 @router.get("/{complaint_id}", response_model=ComplaintDetailResponse)
-async def get_complaint(complaint_id: int, db: DbSession) -> ComplaintDetailResponse:
-    """Fetch complaint detail by ID."""
+async def get_complaint(
+    complaint_id: int,
+    db: DbSession,
+    user: RequireFieldWorker,
+) -> ComplaintDetailResponse:
+    """Fetch complaint detail by ID for authorized staff."""
     service = ComplaintService(db)
     complaint = await service.get_by_id(complaint_id)
     if not complaint:
@@ -131,6 +182,10 @@ async def get_complaint(complaint_id: int, db: DbSession) -> ComplaintDetailResp
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Complaint #{complaint_id} not found",
         )
+    if complaint.tenant_id != user.tenant_id or (
+        user.role == UserRole.FIELD_WORKER and complaint.assigned_to_id != user.id
+    ):
+        raise HTTPException(status_code=404, detail="Complaint not found")
     detail = ComplaintDetailResponse.model_validate(complaint)
     if complaint.ward:
         detail.ward_name = complaint.ward.name
@@ -189,13 +244,19 @@ async def verify_or_reopen_complaint(
     complaint_id: int,
     body: CitizenVerifyRequest,
     db: DbSession,
-    user: OptionalUser = None,
+    user: RequireAuthenticated,
 ) -> ComplaintDetailResponse:
     """Citizen confirms resolution with 1-5 rating or reopens ticket if unsatisfied (F6 / E6)."""
     service = ComplaintService(db)
     complaint = await service.get_by_id(complaint_id)
     if not complaint:
         raise HTTPException(status_code=404, detail="Complaint not found")
+    if (
+        user.role != UserRole.CITIZEN
+        or complaint.tenant_id != user.tenant_id
+        or complaint.citizen_id != user.id
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the reporting citizen may verify this complaint")
 
     from app.models.feedback import Feedback
     from app.models.complaint import ComplaintEvent
@@ -212,13 +273,12 @@ async def verify_or_reopen_complaint(
         complaint.citizen_feedback = body.feedback
         desc_text = f"Citizen verified closure with rating {body.rating}/5 stars."
         # Award civic points to citizen
-        if user:
-            user.civic_points = (user.civic_points or 0) + 15
+        user.civic_points = (user.civic_points or 0) + 15
 
     # Record feedback
     feedback_rec = Feedback(
         complaint_id=complaint_id,
-        user_id=user.id if user else (complaint.citizen_id or 1),
+        user_id=user.id,
         rating=body.rating,
         comment=body.feedback,
         is_verified=not body.reopen,
@@ -232,8 +292,8 @@ async def verify_or_reopen_complaint(
         old_value=old_status,
         new_value=complaint.status,
         description=desc_text,
-        actor_id=user.id if user else None,
-        actor_name=user.full_name if user else "Citizen",
+        actor_id=user.id,
+        actor_name=user.full_name,
         is_public=True,
     )
     db.add(ev)
