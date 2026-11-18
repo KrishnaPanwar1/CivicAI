@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -49,7 +49,7 @@ class Complaint(Base):
     assigned_to_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
     # SLA
-    sla_deadline: Mapped[datetime | None] = mapped_column()
+    sla_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     escalation_level: Mapped[str | None] = mapped_column(String(5))
     is_sla_breached: Mapped[bool] = mapped_column(default=False)
 
@@ -74,17 +74,19 @@ class Complaint(Base):
     language: Mapped[str] = mapped_column(String(5), default="en")
     is_synthetic: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         server_default=func.now(),
         index=True,
     )
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         server_default=func.now(),
         onupdate=lambda: datetime.now(timezone.utc),
     )
-    resolved_at: Mapped[datetime | None] = mapped_column()
-    closed_at: Mapped[datetime | None] = mapped_column()
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Relationships
     tenant: Mapped["Tenant"] = relationship(back_populates="complaints")
@@ -142,6 +144,7 @@ class ComplaintMedia(Base):
     image_hash: Mapped[str | None] = mapped_column(String(64))  # pHash hex
     order: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         server_default=func.now(),
     )
@@ -167,6 +170,7 @@ class ComplaintEvent(Base):
     actor_name: Mapped[str | None] = mapped_column(String(100))
     is_public: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         server_default=func.now(),
     )

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import io
+
 import pytest
 from httpx import AsyncClient
 from PIL import Image
+
+from app.models.complaint import Complaint, ComplaintEvent, ComplaintMedia
 
 
 def _create_dummy_image_bytes(format="JPEG", size=(100, 100)) -> bytes:
@@ -13,6 +16,16 @@ def _create_dummy_image_bytes(format="JPEG", size=(100, 100)) -> bytes:
     buf = io.BytesIO()
     img.save(buf, format=format)
     return buf.getvalue()
+
+
+def test_complaint_datetime_columns_match_timezone_aware_database():
+    """Complaint timestamps must bind as timestamptz for PostgreSQL."""
+    complaint_columns = Complaint.__table__.c
+    for column_name in ("sla_deadline", "created_at", "updated_at", "resolved_at", "closed_at"):
+        assert complaint_columns[column_name].type.timezone is True
+
+    assert ComplaintMedia.__table__.c.created_at.type.timezone is True
+    assert ComplaintEvent.__table__.c.created_at.type.timezone is True
 
 
 @pytest.mark.asyncio
