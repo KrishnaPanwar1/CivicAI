@@ -118,7 +118,7 @@ export default function LandingPage() {
             </Link>
             <Link
               to="/municipal-console"
-              className="text-xs font-bold text-amber-700 hover:text-amber-800 px-2.5 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/60 transition hidden lg:inline-flex items-center gap-1"
+              className="text-xs font-bold text-amber-700 hover:text-amber-800 px-2.5 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/60 transition inline-flex items-center gap-1"
             >
               Staff Portal
             </Link>
@@ -742,8 +742,8 @@ export default function LandingPage() {
             <Link to="/track" className="hover:text-gray-900 transition">
               Track
             </Link>
-            <Link to="/login" className="hover:text-gray-900 transition">
-              Officer Login
+            <Link to="/staff" className="hover:text-gray-900 transition">
+              Staff Portal
             </Link>
           </div>
         </div>
